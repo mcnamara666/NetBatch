@@ -1,0 +1,23 @@
+{
+  "name": "netbatch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/compile.mjs && vite build",
+    "dev": "node scripts/compile.mjs && vite --host 127.0.0.1",
+    "test": "node scripts/compile.mjs --test && node --test",
+    "demo:wallet": "node scripts/arc.mjs wallet",
+    "deploy:testnet": "node scripts/arc.mjs deploy",
+    "demo:testnet": "node scripts/arc.mjs settle"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "5.2.0",
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "ganache": "7.9.2",
+    "solc": "0.8.30",
+    "vite": "7.2.2"
+  }
+}
