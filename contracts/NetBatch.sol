@@ -40,6 +40,11 @@ contract NetBatch is EIP712, ReentrancyGuard {
         usdc = IERC20(token);
     }
 
+    /// @return digest The exact EIP-712 digest each participant must sign.
+    function batchDigest(Invoice[] calldata invoices, uint64 deadline) public view returns (bytes32 digest) {
+        return _hashTypedDataV4(keccak256(abi.encode(BATCH_TYPEHASH, keccak256(abi.encode(invoices)), deadline)));
+    }
+
     /// @notice Participant order is first appearance as payer, then recipient, in invoice order.
     /// @return parties Participants in signature order.
     /// @return positions Incoming minus outgoing USDC in the token's smallest units.
