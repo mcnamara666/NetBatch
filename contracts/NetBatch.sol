@@ -39,4 +39,49 @@ contract NetBatch is EIP712, ReentrancyGuard {
         if (token.code.length == 0) revert UnsupportedToken();
         usdc = IERC20(token);
     }
+
+    /// @notice Participant order is first appearance as payer, then recipient, in invoice order.
+    /// @return parties Participants in signature order.
+    /// @return positions Incoming minus outgoing USDC in the token's smallest units.
+    /// @return gross Total invoice value.
+    /// @return net Total USDC to transfer after netting.
+    function preview(Invoice[] calldata invoices)
+        public
+        pure
+        returns (address[] memory parties, int256[] memory positions, uint256 gross, uint256 net)
+    {
+        uint256 length = invoices.length;
+        if (length == 0 || length > MAX_INVOICES) revert InvalidInvoiceCount();
+        address[] memory accounts = new address[](length * 2);
+        int256[] memory balances = new int256[](length * 2);
+        uint256 count;
+
+        for (uint256 i; i < length; ++i) {
+            Invoice calldata invoice = invoices[i];
+            if (
+                invoice.id == bytes32(0) || invoice.payer == address(0) || invoice.recipient == address(0)
+                    || invoice.payer == invoice.recipient || invoice.amount == 0
+            ) revert InvalidInvoice(i);
+
+            uint256 payer = _indexOf(accounts, count, invoice.payer);
+            if (payer == count) accounts[count++] = invoice.payer;
+            uint256 recipient = _indexOf(accounts, count, invoice.recipient);
+            if (recipient == count) accounts[count++] = invoice.recipient;
+            balances[payer] -= int256(uint256(invoice.amount));
+            balances[recipient] += int256(uint256(invoice.amount));
+            gross += invoice.amount;
+        }
+
+        parties = new address[](count);
+        positions = new int256[](count);
+        for (uint256 i; i < count; ++i) {
+            parties[i] = accounts[i];
+            positions[i] = balances[i];
+            if (balances[i] < 0) net += uint256(-balances[i]);
+        }
+    }
+
+    function _indexOf(address[] memory accounts, uint256 count, address target) private pure returns (uint256 index) {
+        while (index < count && accounts[index] != target) ++index;
+    }
 }
