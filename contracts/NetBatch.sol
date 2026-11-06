@@ -86,7 +86,51 @@ contract NetBatch is EIP712, ReentrancyGuard {
         }
     }
 
+    /// @notice Anyone may submit a signed batch. Net payers approve only what they owe.
+    function settle(Invoice[] calldata invoices, uint64 deadline, bytes[] calldata signatures)
+        external
+        nonReentrant
+        returns (bytes32 digest)
+    {
+        if (deadline <= block.timestamp) revert Expired();
+        (address[] memory parties, int256[] memory positions, uint256 gross, uint256 net) = preview(invoices);
+        if (signatures.length != parties.length) revert WrongSignatureCount();
+        digest = batchDigest(invoices, deadline);
+
+        for (uint256 i; i < parties.length; ++i) {
+            if (!SignatureChecker.isValidSignatureNow(parties[i], digest, signatures[i])) {
+                revert InvalidSignature(parties[i]);
+            }
+        }
+
+        for (uint256 i; i < invoices.length; ++i) {
+            Invoice calldata invoice = invoices[i];
+            if (consumed[invoice.payer][invoice.id]) revert InvoiceAlreadySettled(invoice.payer, invoice.id);
+            consumed[invoice.payer][invoice.id] = true;
+            emit InvoiceSettled(digest, invoice.payer, invoice.id);
+        }
+
+        _transferNet(parties, positions);
+        emit BatchSettled(digest, invoices.length, gross, net);
+    }
+
     function _indexOf(address[] memory accounts, uint256 count, address target) private pure returns (uint256 index) {
         while (index < count && accounts[index] != target) ++index;
+    }
+
+    function _transferNet(address[] memory parties, int256[] memory positions) private {
+        uint256 receiver;
+        for (uint256 payer; payer < parties.length; ++payer) {
+            if (positions[payer] >= 0) continue;
+
+            while (positions[payer] < 0) {
+                while (positions[receiver] <= 0) ++receiver;
+                int256 debt = -positions[payer];
+                int256 payment = debt < positions[receiver] ? debt : positions[receiver];
+                positions[payer] += payment;
+                positions[receiver] -= payment;
+                usdc.safeTransferFrom(parties[payer], parties[receiver], uint256(payment));
+            }
+        }
     }
 }
