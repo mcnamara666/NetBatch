@@ -23,3 +23,39 @@ export function invoiceFromRow({ reference, payer, recipient, amount }) {
   }
   return { id: invoiceId(reference), payer, recipient, amount: parseUnits(amount, 6).toString() };
 }
+
+export function summarize(rawInvoices) {
+  if (!Array.isArray(rawInvoices) || rawInvoices.length < 1 || rawInvoices.length > MAX_INVOICES) {
+    throw new Error(`A batch needs 1–${MAX_INVOICES} invoices.`);
+  }
+
+  const positions = new Map();
+  const references = new Set();
+  let gross = 0n;
+
+  const invoices = rawInvoices.map((invoice, index) => {
+    const payer = getAddress(invoice.payer.trim());
+    const recipient = getAddress(invoice.recipient.trim());
+    const reference = invoice.id.toLowerCase();
+    if (typeof invoice.amount !== "string" || !/^\d+$/.test(invoice.amount)) {
+      throw new Error(`Invoice ${index + 1} needs an amount in whole token units.`);
+    }
+    const amount = BigInt(invoice.amount);
+    if (payer === recipient || payer === ZeroAddress || recipient === ZeroAddress ||
+      !/^0x[0-9a-f]{64}$/.test(reference) || reference === ZeroHash ||
+      amount <= 0n || amount >= (1n << 128n)) {
+      throw new Error(`Invoice ${index + 1} contains an invalid address, reference, or amount.`);
+    }
+    const key = `${payer}:${reference}`;
+    if (references.has(key)) throw new Error(`Invoice ${index + 1} repeats a payer's reference.`);
+    references.add(key);
+    positions.set(payer, (positions.get(payer) ?? 0n) - amount);
+    positions.set(recipient, (positions.get(recipient) ?? 0n) + amount);
+    gross += amount;
+    return { id: reference, payer, recipient, amount: amount.toString() };
+  });
+
+  let net = 0n;
+  for (const position of positions.values()) if (position < 0n) net -= position;
+  return { invoices, positions, gross, net };
+}
