@@ -59,3 +59,11 @@ export function summarize(rawInvoices) {
   for (const position of positions.values()) if (position < 0n) net -= position;
   return { invoices, positions, gross, net };
 }
+
+export const TOKEN_ABI = [
+  "function approve(address spender, uint256 value) returns (bool)",
+  "function allowance(address owner, address spender) view returns (uint256)",
+  "function balanceOf(address owner) view returns (uint256)",
+  "function decimals() view returns (uint8)",
+  "function transfer(address destination, uint256 amount) returns (bool)",
+];
