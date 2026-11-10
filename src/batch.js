@@ -1,4 +1,4 @@
-import { AbiCoder, TypedDataEncoder, ZeroAddress, ZeroHash, getAddress, id, keccak256, parseUnits } from "ethers";
+import { TypedDataEncoder, ZeroAddress, ZeroHash, getAddress, id, parseUnits } from "ethers";
 
 export const ARC_TESTNET = {
   id: 5042002,
@@ -10,11 +10,18 @@ export const ARC_TESTNET = {
 
 export const ARC_USDC = "0x3600000000000000000000000000000000000000";
 export const MAX_INVOICES = 24;
-export const BATCH_TYPES = { Batch: [
-  { name: "invoicesHash", type: "bytes32" },
-  { name: "deadline", type: "uint64" },
-] };
-const INVOICE_TYPE = "tuple(bytes32 id,address payer,address recipient,uint128 amount)[]";
+export const BATCH_TYPES = {
+  Batch: [
+    { name: "invoices", type: "Invoice[]" },
+    { name: "deadline", type: "uint64" },
+  ],
+  Invoice: [
+    { name: "id", type: "bytes32" },
+    { name: "payer", type: "address" },
+    { name: "recipient", type: "address" },
+    { name: "amount", type: "uint128" },
+  ],
+};
 
 export function invoiceId(reference) {
   const value = reference.trim();
@@ -69,7 +76,7 @@ export function typedBatch({ chainId, contract, invoices, deadline }) {
   return {
     domain: { name: "NetBatch", version: "1", chainId, verifyingContract: getAddress(contract) },
     types: BATCH_TYPES,
-    value: { invoicesHash: keccak256(AbiCoder.defaultAbiCoder().encode([INVOICE_TYPE], [invoices])), deadline },
+    value: { invoices, deadline },
   };
 }
 

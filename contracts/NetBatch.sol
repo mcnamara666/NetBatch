@@ -12,7 +12,10 @@ contract NetBatch is EIP712, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant MAX_INVOICES = 24;
-    bytes32 public constant BATCH_TYPEHASH = keccak256("Batch(bytes32 invoicesHash,uint64 deadline)");
+    bytes32 public constant INVOICE_TYPEHASH =
+        keccak256("Invoice(bytes32 id,address payer,address recipient,uint128 amount)");
+    bytes32 public constant BATCH_TYPEHASH =
+        keccak256("Batch(Invoice[] invoices,uint64 deadline)Invoice(bytes32 id,address payer,address recipient,uint128 amount)");
     IERC20 public immutable usdc;
 
     struct Invoice {
@@ -42,7 +45,12 @@ contract NetBatch is EIP712, ReentrancyGuard {
 
     /// @return digest The exact EIP-712 digest each participant must sign.
     function batchDigest(Invoice[] calldata invoices, uint64 deadline) public view returns (bytes32 digest) {
-        return _hashTypedDataV4(keccak256(abi.encode(BATCH_TYPEHASH, keccak256(abi.encode(invoices)), deadline)));
+        bytes32[] memory hashes = new bytes32[](invoices.length);
+        for (uint256 i; i < invoices.length; ++i) {
+            Invoice calldata invoice = invoices[i];
+            hashes[i] = keccak256(abi.encode(INVOICE_TYPEHASH, invoice.id, invoice.payer, invoice.recipient, invoice.amount));
+        }
+        return _hashTypedDataV4(keccak256(abi.encode(BATCH_TYPEHASH, keccak256(abi.encodePacked(hashes)), deadline)));
     }
 
     /// @notice Participant order is first appearance as payer, then recipient, in invoice order.
