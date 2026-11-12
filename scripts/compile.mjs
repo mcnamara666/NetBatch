@@ -8,6 +8,12 @@ const sources = {
   },
 };
 
+if (process.argv.includes("--test")) {
+  sources["test/MockUSDC.sol"] = {
+    content: await readFile(new URL("../test/MockUSDC.sol", import.meta.url), "utf8"),
+  };
+}
+
 const settings = {
   optimizer: { enabled: true, runs: 200 },
   evmVersion: "shanghai",
@@ -32,7 +38,7 @@ if (output.errors?.some(diagnostic => diagnostic.severity === "error")) process.
 
 const generated = new URL("../generated/", import.meta.url);
 await mkdir(generated, { recursive: true });
-for (const [file, name] of [["contracts/NetBatch.sol", "NetBatch"]]) {
+for (const [file, name] of [["contracts/NetBatch.sol", "NetBatch"], ["test/MockUSDC.sol", "MockUSDC"]]) {
   const contract = output.contracts[file]?.[name];
   if (!contract) continue;
   const artifact = {
