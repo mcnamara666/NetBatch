@@ -71,3 +71,15 @@ test("closes 2.50 USDC in invoices with 0.30 USDC and rejects a replay", async (
   for (const item of invoices) assert.equal(await netBatch.consumed(item.payer, item.id), true);
   await assert.rejects(() => netBatch.settle.staticCall(...batch), { revert: { name: "InvoiceAlreadySettled" } });
 });
+
+test("rejects modified invoices, wrong signers, and expired authorizations", async () => {
+  const invoices = [invoice(0, 1, "1"), invoice(1, 2, "0.8"), invoice(2, 0, "0.7")];
+  const [items, deadline, signatures] = await signed(invoices);
+  const modified = [{ ...items[0], amount: amount("1.1") }, ...items.slice(1)];
+  await assert.rejects(() => netBatch.settle.staticCall(modified, deadline, signatures), { revert: { name: "InvalidSignature" } });
+  await assert.rejects(
+    () => netBatch.settle.staticCall(items, deadline, [...signatures].reverse()),
+    { revert: { name: "InvalidSignature" } },
+  );
+  await assert.rejects(() => netBatch.settle.staticCall(items, 1, signatures), { revert: { name: "Expired" } });
+});
