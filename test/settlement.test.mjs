@@ -83,3 +83,18 @@ test("rejects modified invoices, wrong signers, and expired authorizations", asy
   );
   await assert.rejects(() => netBatch.settle.staticCall(items, 1, signatures), { revert: { name: "Expired" } });
 });
+
+test("rolls back earlier transfers and consumed invoice IDs if a second payer is underfunded", async () => {
+  const invoices = [invoice(0, 3, "0.4"), invoice(1, 3, "0.5")];
+  const batch = await signed(invoices);
+  await (await token.mint(accounts[0].address, amount("0.4"))).wait();
+  await (await token.approve(config.contract, amount("0.4"))).wait();
+  await (await token.connect(signers[1]).approve(config.contract, amount("0.5"))).wait();
+  const before = await Promise.all(accounts.map(account => token.balanceOf(account.address)));
+  const failed = await netBatch.settle(...batch, { gasLimit: 700_000 });
+  await assert.rejects(() => failed.wait(), { code: "CALL_EXCEPTION" });
+  const after = await Promise.all(accounts.map(account => token.balanceOf(account.address)));
+  assert.deepEqual(after, before);
+  assert.equal(await token.allowance(accounts[0].address, config.contract), amount("0.4"));
+  for (const item of invoices) assert.equal(await netBatch.consumed(item.payer, item.id), false);
+});
