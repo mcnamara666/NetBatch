@@ -98,3 +98,11 @@ test("rolls back earlier transfers and consumed invoice IDs if a second payer is
   assert.equal(await token.allowance(accounts[0].address, config.contract), amount("0.4"));
   for (const item of invoices) assert.equal(await netBatch.consumed(item.payer, item.id), false);
 });
+
+test("settles a balanced cycle with signatures alone", async () => {
+  const invoices = [invoice(0, 1, "1"), invoice(1, 2, "1"), invoice(2, 0, "1")];
+  const receipt = await (await netBatch.settle(...await signed(invoices))).wait();
+  const event = receipt.logs.map(log => netBatch.interface.parseLog(log)).find(log => log.name === "BatchSettled");
+  assert.equal(event.args.net, 0n);
+  assert.equal(receipt.logs.length, 4);
+});
