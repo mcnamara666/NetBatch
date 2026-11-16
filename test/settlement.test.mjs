@@ -14,6 +14,7 @@ let accounts;
 let signers;
 let sequence = 0;
 const amount = value => parseUnits(value, 6);
+const revertsWith = name => error => error.revert?.name === name;
 
 before(async () => {
   rpc = ganache.provider({ logging: { quiet: true }, chain: { hardfork: "shanghai" } });
@@ -69,19 +70,19 @@ test("closes 2.50 USDC in invoices with 0.30 USDC and rejects a replay", async (
   assert.equal(await token.balanceOf(config.contract), 0n);
   assert.equal(receipt.status, 1);
   for (const item of invoices) assert.equal(await netBatch.consumed(item.payer, item.id), true);
-  await assert.rejects(() => netBatch.settle.staticCall(...batch), { revert: { name: "InvoiceAlreadySettled" } });
+  await assert.rejects(() => netBatch.settle.staticCall(...batch), revertsWith("InvoiceAlreadySettled"));
 });
 
 test("rejects modified invoices, wrong signers, and expired authorizations", async () => {
   const invoices = [invoice(0, 1, "1"), invoice(1, 2, "0.8"), invoice(2, 0, "0.7")];
   const [items, deadline, signatures] = await signed(invoices);
   const modified = [{ ...items[0], amount: amount("1.1") }, ...items.slice(1)];
-  await assert.rejects(() => netBatch.settle.staticCall(modified, deadline, signatures), { revert: { name: "InvalidSignature" } });
+  await assert.rejects(() => netBatch.settle.staticCall(modified, deadline, signatures), revertsWith("InvalidSignature"));
   await assert.rejects(
     () => netBatch.settle.staticCall(items, deadline, [...signatures].reverse()),
-    { revert: { name: "InvalidSignature" } },
+    revertsWith("InvalidSignature"),
   );
-  await assert.rejects(() => netBatch.settle.staticCall(items, 1, signatures), { revert: { name: "Expired" } });
+  await assert.rejects(() => netBatch.settle.staticCall(items, 1, signatures), revertsWith("Expired"));
 });
 
 test("rolls back earlier transfers and consumed invoice IDs if a second payer is underfunded", async () => {
