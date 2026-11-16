@@ -49,3 +49,7 @@ for (const [file, name] of [["contracts/NetBatch.sol", "NetBatch"], ["test/MockU
   };
   await writeFile(new URL(`${name}.json`, generated), JSON.stringify(artifact, null, 2));
 }
+await writeFile(
+  new URL("standard-input.json", generated),
+  JSON.stringify({ ...input, sources: { ...sources, ...dependencies } }, null, 2),
+);
