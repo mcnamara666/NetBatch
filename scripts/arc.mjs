@@ -62,7 +62,36 @@ async function main() {
     console.log(JSON.stringify(result));
     return;
   }
-  throw new Error("Unknown Arc command.");
+  if (command !== "settle" || !config.contract) throw new Error("Deploy NetBatch before settling the demo.");
+
+  const participants = [deployer, Wallet.createRandom(), Wallet.createRandom()];
+  const [a, b, c] = participants.map(signer => signer.address);
+  const reference = id(crypto.randomUUID());
+  const invoices = [
+    { id: id(reference + "-A"), payer: a, recipient: b, amount: parseUnits("1", 6).toString() },
+    { id: id(reference + "-B"), payer: b, recipient: c, amount: parseUnits("0.8", 6).toString() },
+    { id: id(reference + "-C"), payer: c, recipient: a, amount: parseUnits("0.7", 6).toString() },
+  ];
+  const { gross, net } = summarize(invoices);
+  const deadline = Math.floor(Date.now() / 1000) + 3600;
+  const { domain, types, value } = typedBatch({ ...config, invoices, deadline });
+  const signatures = await Promise.all(participants.map(signer => signer.signTypedData(domain, types, value)));
+  const contract = new Contract(config.contract, artifact.abi, token.runner);
+  if (await contract.usdc() !== ARC_USDC) throw new Error("Unexpected settlement token.");
+  await mined(await token.approve(config.contract, net));
+  const receipt = await mined(await contract.settle(invoices, deadline, signatures));
+  const event = receipt.logs
+    .filter(log => log.address.toLowerCase() === config.contract.toLowerCase())
+    .map(log => contract.interface.parseLog(log))
+    .find(log => log?.name === "BatchSettled");
+  if (!event || event.args.gross !== gross || event.args.net !== net) throw new Error("Unexpected settlement event.");
+  console.log(JSON.stringify({
+    transaction: receipt.hash,
+    grossUSDC: formatUnits(gross, 6),
+    netUSDC: formatUnits(net, 6),
+    recipientBalances: await Promise.all([b, c].map(async address => formatUnits(await token.balanceOf(address), 6))),
+    batch: event.args.batch,
+  }));
 }
 
 try {
