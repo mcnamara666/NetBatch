@@ -20,6 +20,18 @@ async function wallet() {
   }
 }
 
+async function mined(tx) {
+  const result = await tx.wait();
+  if (result?.status !== 1) throw new Error("Transaction did not succeed.");
+  return result;
+}
+
+async function deployment() {
+  const artifact = JSON.parse(await readFile(new URL("../generated/NetBatch.json", import.meta.url), "utf8"));
+  const config = JSON.parse(await readFile(deploymentPath, "utf8"));
+  return { artifact, config };
+}
+
 async function main() {
   const deployer = await wallet();
   if ((await provider.getNetwork()).chainId !== BigInt(ARC_TESTNET.id)) {
@@ -29,6 +41,25 @@ async function main() {
   const command = process.argv[2];
   if (command === "wallet") {
     console.log(JSON.stringify({ address: deployer.address, testUSDC: formatUnits(nativeBalance, 18) }));
+    return;
+  }
+  if (!nativeBalance) throw new Error(`Arc Testnet wallet needs test USDC: ${deployer.address}`);
+
+  const { artifact, config } = await deployment();
+  const token = new Contract(ARC_USDC, TOKEN_ABI, new NonceManager(deployer));
+  if (await token.decimals() !== 6n) throw new Error("Arc USDC ERC-20 interface should have 6 decimals.");
+  if (command === "deploy") {
+    if (config.contract && await provider.getCode(config.contract) !== "0x") {
+      console.log(JSON.stringify(config));
+      return;
+    }
+    const factory = new ContractFactory(artifact.abi, artifact.bytecode, deployer);
+    const contract = await factory.deploy(ARC_USDC);
+    const receipt = await mined(contract.deploymentTransaction());
+    const result = { chainId: ARC_TESTNET.id, contract: await contract.getAddress(), deploymentTx: receipt.hash };
+    if (await provider.getCode(result.contract) === "0x") throw new Error("No deployed code was found.");
+    await writeFile(deploymentPath, JSON.stringify(result, null, 2) + "\n");
+    console.log(JSON.stringify(result));
     return;
   }
   throw new Error("Unknown Arc command.");
