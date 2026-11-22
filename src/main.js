@@ -1,0 +1,164 @@
+import { BrowserProvider, Contract, formatUnits, getAddress, verifyTypedData } from "ethers";
+import artifact from "../generated/NetBatch.json";
+import deployment from "./deployment.json";
+import { ARC_TESTNET, ARC_USDC, MAX_INVOICES, TOKEN_ABI, batchDigest, invoiceFromRow, summarize, typedBatch } from "./batch.js";
+import "./style.css";
+
+const byId = id => document.getElementById(id);
+const invoices = byId("invoices");
+const deadline = byId("deadline");
+const status = byId("status");
+const receipt = byId("transaction");
+const contractLink = byId("contract");
+const connect = byId("connect");
+const sign = byId("sign");
+const approve = byId("approve");
+const settle = byId("settle");
+const exportBatch = byId("export");
+const network = ARC_TESTNET;
+const shortAddress = address => `${address.slice(0, 7)}…${address.slice(-5)}`;
+const cash = units => formatUnits(units, 6).replace(/\.0$/, "");
+let batch;
+let account;
+let busy = false;
+let settled = false;
+
+if (deployment.contract) contractLink.href = `${network.explorer}/address/${deployment.contract}`;
+
+function message(text, isError = false) {
+  status.textContent = text;
+  status.classList.toggle("error", isError);
+}
+
+function addInvoice(values = {}) {
+  if (invoices.rows.length >= MAX_INVOICES) return;
+  const row = invoices.insertRow();
+  for (const [field, label, placeholder] of [
+    ["reference", "Invoice reference", "INV-001"],
+    ["payer", "Payer wallet", "0x…"],
+    ["recipient", "Recipient wallet", "0x…"],
+    ["amount", "Invoice amount in USDC", "0.00"],
+  ]) {
+    const input = document.createElement("input");
+    input.name = field;
+    input.ariaLabel = label;
+    input.placeholder = placeholder;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    if (field === "amount") input.inputMode = "decimal";
+    input.value = values[field] ?? "";
+    row.insertCell().append(input);
+  }
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "×";
+  remove.ariaLabel = "Remove invoice";
+  remove.className = "remove quiet";
+  remove.addEventListener("click", () => {
+    row.remove();
+    if (!invoices.rows.length) addInvoice();
+    invalidate();
+  });
+  row.insertCell().append(remove);
+}
+
+function currentInvoices() {
+  return [...invoices.rows].map(row => invoiceFromRow(Object.fromEntries(
+    [...row.querySelectorAll("input")].map(input => [input.name, input.value]),
+  )));
+}
+
+function setDeadline(seconds) {
+  const date = new Date(seconds * 1000);
+  deadline.value = new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function render() {
+  let summary;
+  try { summary = summarize(batch?.invoices ?? currentInvoices()); } catch { /* Incomplete invoice form. */ }
+  byId("gross").textContent = summary ? `${cash(summary.gross)} USDC` : "—";
+  byId("net").textContent = summary ? `${cash(summary.net)} USDC` : "—";
+  const bps = summary ? (summary.gross - summary.net) * 10_000n / summary.gross : null;
+  byId("saved").textContent = bps === null ? "—" : `${Number(bps) / 100}%`;
+
+  const positions = byId("positions");
+  positions.replaceChildren();
+  for (const [address, position] of summary?.positions ?? []) {
+    const item = document.createElement("li");
+    const party = document.createElement("span");
+    party.textContent = shortAddress(address);
+    party.title = address;
+    const value = document.createElement("strong");
+    value.textContent = position === 0n ? "Balanced" : `${position < 0n ? "Pays " : "Receives "}${cash(position < 0n ? -position : position)}`;
+    value.className = position > 0n ? "receives" : "";
+    const signature = document.createElement("span");
+    signature.className = "signature";
+    signature.textContent = batch?.signatures[address] ? "Signed" : "Pending";
+    item.append(party, value, signature);
+    positions.append(item);
+  }
+  if (!positions.childElementCount) {
+    const empty = document.createElement("li");
+    empty.textContent = "Enter complete invoices to see the net positions.";
+    positions.append(empty);
+  }
+
+  const signed = Object.keys(batch?.signatures ?? {}).length;
+  const count = summary?.positions.size ?? 0;
+  byId("collected").textContent = `${signed}/${count} signed`;
+  connect.textContent = account ? shortAddress(account) : "Connect wallet";
+  const ready = Boolean(batch && deployment.contract && account && !busy && !settled);
+  sign.disabled = !ready || !summary.positions.has(account) || Boolean(batch.signatures[account]);
+  approve.disabled = !ready || (summary.positions.get(account) ?? 0n) >= 0n || !batch.signatures[account];
+  settle.disabled = !ready || signed !== count;
+  exportBatch.disabled = !batch || busy;
+  byId("prepare").disabled = busy || !summary || Boolean(batch);
+  byId("add").disabled = busy || invoices.rows.length >= MAX_INVOICES;
+  byId("sample").disabled = busy;
+  byId("import").disabled = busy;
+  connect.disabled = busy;
+  deadline.disabled = busy;
+  invoices.querySelectorAll("input,button").forEach(control => { control.disabled = busy; });
+}
+
+function invalidate() {
+  batch = undefined;
+  settled = false;
+  receipt.hidden = true;
+  message("");
+  render();
+}
+
+function sample() {
+  const addresses = ["a1", "b2", "c3"].map(suffix => `0x${suffix.padStart(40, "0")}`);
+  invoices.replaceChildren();
+  ["1", "0.80", "0.70"].forEach((amount, index) => addInvoice({
+    reference: `DEMO-00${index + 1}`,
+    payer: addresses[index],
+    recipient: addresses[(index + 1) % addresses.length],
+    amount,
+  }));
+  setDeadline(Math.floor(Date.now() / 1000) + 3600);
+  invalidate();
+  message("Example balances use sample addresses. Enter the participants’ wallets to create a payable batch.");
+}
+
+async function action(work) {
+  if (busy) return;
+  busy = true;
+  render();
+  try {
+    await work();
+  } catch (error) {
+    message(error.reason ?? error.shortMessage ?? error.message, true);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+byId("add").onclick = () => { addInvoice(); invalidate(); };
+byId("sample").onclick = sample;
+invoices.addEventListener("input", invalidate);
+deadline.addEventListener("input", invalidate);
+sample();
