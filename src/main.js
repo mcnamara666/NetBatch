@@ -161,4 +161,17 @@ byId("add").onclick = () => { addInvoice(); invalidate(); };
 byId("sample").onclick = sample;
 invoices.addEventListener("input", invalidate);
 deadline.addEventListener("input", invalidate);
+byId("prepare").onclick = () => action(async () => {
+  if (!deployment.contract) throw new Error("Deploy NetBatch on Arc Testnet first.");
+  const expires = Math.floor(new Date(deadline.value).valueOf() / 1000);
+  if (!Number.isSafeInteger(expires) || expires <= Math.floor(Date.now() / 1000)) throw new Error("Choose a future expiry.");
+  batch = {
+    chainId: network.id,
+    contract: deployment.contract,
+    invoices: summarize(currentInvoices()).invoices,
+    deadline: expires,
+    signatures: {},
+  };
+  message("Batch prepared. Export it to collect signatures from every participant.");
+});
 sample();
