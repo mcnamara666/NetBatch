@@ -157,6 +157,36 @@ async function action(work) {
   }
 }
 
+async function walletSigner() {
+  const wallet = window.ethereum;
+  if (!wallet) throw new Error("Open NetBatch in a browser with an EVM wallet.");
+  const [selected] = await wallet.request({ method: "eth_requestAccounts" });
+  if (await wallet.request({ method: "eth_chainId" }) !== network.hexId) {
+    try {
+      await wallet.request({ method: "wallet_switchEthereumChain", params: [{ chainId: network.hexId }] });
+    } catch (error) {
+      if (error.code !== 4902) throw error;
+      await wallet.request({ method: "wallet_addEthereumChain", params: [{
+        chainId: network.hexId,
+        chainName: network.name,
+        rpcUrls: [network.rpc],
+        blockExplorerUrls: [network.explorer],
+        nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
+      }] });
+    }
+  }
+  if (await wallet.request({ method: "eth_chainId" }) !== network.hexId) throw new Error("Select Arc Testnet.");
+  account = getAddress(selected);
+  return new BrowserProvider(wallet).getSigner(account);
+}
+
+function activeBatch() {
+  if (!batch || batch.deadline <= Math.floor(Date.now() / 1000)) {
+    throw new Error("Prepare a batch with a future expiry.");
+  }
+  return batch;
+}
+
 byId("add").onclick = () => { addInvoice(); invalidate(); };
 byId("sample").onclick = sample;
 invoices.addEventListener("input", invalidate);
@@ -173,5 +203,21 @@ byId("prepare").onclick = () => action(async () => {
     signatures: {},
   };
   message("Batch prepared. Export it to collect signatures from every participant.");
+});
+connect.onclick = () => action(async () => {
+  await walletSigner();
+  message("Wallet connected to Arc Testnet.");
+});
+sign.onclick = () => action(async () => {
+  const target = activeBatch();
+  const signer = await walletSigner();
+  if (!summarize(target.invoices).positions.has(account)) throw new Error("This wallet is outside the batch.");
+  const { domain, types, value } = typedBatch(target);
+  target.signatures[account] = await signer.signTypedData(domain, types, value);
+  message("Signature collected. Export the batch to share it.");
+});
+window.ethereum?.on?.("accountsChanged", accounts => {
+  account = accounts[0] ? getAddress(accounts[0]) : undefined;
+  render();
 });
 sample();
