@@ -216,6 +216,16 @@ sign.onclick = () => action(async () => {
   target.signatures[account] = await signer.signTypedData(domain, types, value);
   message("Signature collected. Export the batch to share it.");
 });
+approve.onclick = () => action(async () => {
+  const target = activeBatch();
+  const signer = await walletSigner();
+  const due = -(summarize(target.invoices).positions.get(account) ?? 0n);
+  if (due <= 0n || !target.signatures[account]) throw new Error("Sign the batch with a net-paying wallet first.");
+  const token = new Contract(ARC_USDC, TOKEN_ABI, signer);
+  if (await token.balanceOf(account) < due) throw new Error(`Insufficient USDC balance. This wallet owes ${cash(due)} USDC.`);
+  if (await token.allowance(account, target.contract) !== due) await (await token.approve(target.contract, due)).wait();
+  message(`Approved ${cash(due)} USDC for NetBatch.`);
+});
 window.ethereum?.on?.("accountsChanged", accounts => {
   account = accounts[0] ? getAddress(accounts[0]) : undefined;
   render();
