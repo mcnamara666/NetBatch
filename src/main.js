@@ -226,6 +226,29 @@ approve.onclick = () => action(async () => {
   if (await token.allowance(account, target.contract) !== due) await (await token.approve(target.contract, due)).wait();
   message(`Approved ${cash(due)} USDC for NetBatch.`);
 });
+settle.onclick = () => action(async () => {
+  const target = activeBatch();
+  const signer = await walletSigner();
+  const { positions } = summarize(target.invoices);
+  const signatures = [...positions.keys()].map(address => target.signatures[address]);
+  if (signatures.some(signature => !signature)) throw new Error("Collect every participant’s signature first.");
+  const token = new Contract(ARC_USDC, TOKEN_ABI, signer);
+  for (const [address, position] of positions) {
+    if (position >= 0n) continue;
+    const [allowance, balance] = await Promise.all([token.allowance(address, target.contract), token.balanceOf(address)]);
+    if (allowance < -position) throw new Error(`${shortAddress(address)} must approve ${cash(-position)} USDC.`);
+    if (balance < -position) throw new Error(`${shortAddress(address)} has insufficient USDC.`);
+  }
+  const contract = new Contract(target.contract, artifact.abi, signer);
+  const args = [target.invoices, target.deadline, signatures];
+  await contract.settle.staticCall(...args);
+  const confirmed = await (await contract.settle(...args)).wait();
+  settled = true;
+  receipt.href = `${network.explorer}/tx/${confirmed.hash}`;
+  receipt.hidden = false;
+  message("Settlement confirmed. The full batch was closed on Arc Testnet.");
+});
+
 window.ethereum?.on?.("accountsChanged", accounts => {
   account = accounts[0] ? getAddress(accounts[0]) : undefined;
   render();
