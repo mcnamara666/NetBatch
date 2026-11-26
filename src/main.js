@@ -258,6 +258,47 @@ exportBatch.onclick = () => action(async () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
+byId("import").onclick = () => byId("upload").click();
+byId("upload").onchange = event => action(async () => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  if (file.size > 200_000) throw new Error("Choose a NetBatch JSON file under 200 KB.");
+  const incoming = JSON.parse(await file.text());
+  if (!deployment.contract || incoming.chainId !== network.id ||
+    getAddress(incoming.contract) !== getAddress(deployment.contract) ||
+    !Number.isSafeInteger(incoming.deadline) || incoming.deadline > 8_640_000_000_000 ||
+    incoming.deadline <= Math.floor(Date.now() / 1000)) {
+    throw new Error("Batch must target this Arc Testnet deployment and have a future expiry.");
+  }
+  const { invoices: items, positions } = summarize(incoming.invoices);
+  const next = { ...deployment, invoices: items, deadline: incoming.deadline, signatures: {} };
+  const { domain, types, value } = typedBatch(next);
+  const same = batch && batchDigest(batch) === batchDigest(next);
+  if (same) Object.assign(next.signatures, batch.signatures);
+  for (const [key, signature] of Object.entries(incoming.signatures ?? {})) {
+    const signer = getAddress(key);
+    if (!positions.has(signer) || verifyTypedData(domain, types, value, signature) !== signer) {
+      throw new Error("Batch includes an invalid signature.");
+    }
+    next.signatures[signer] = signature;
+  }
+  invoices.replaceChildren();
+  for (const item of items) addInvoice({
+    reference: item.id,
+    payer: item.payer,
+    recipient: item.recipient,
+    amount: cash(item.amount),
+  });
+  setDeadline(next.deadline);
+  batch = next;
+  if (!same) {
+    settled = false;
+    receipt.hidden = true;
+  }
+  message("Batch imported. Review invoices and net positions before signing.");
+});
+
 window.ethereum?.on?.("accountsChanged", accounts => {
   account = accounts[0] ? getAddress(accounts[0]) : undefined;
   render();
