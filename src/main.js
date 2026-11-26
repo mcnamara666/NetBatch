@@ -249,6 +249,15 @@ settle.onclick = () => action(async () => {
   message("Settlement confirmed. The full batch was closed on Arc Testnet.");
 });
 
+exportBatch.onclick = () => action(async () => {
+  const data = new Blob([JSON.stringify(batch, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `netbatch-${batchDigest(batch).slice(2, 14)}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 window.ethereum?.on?.("accountsChanged", accounts => {
   account = accounts[0] ? getAddress(accounts[0]) : undefined;
   render();
