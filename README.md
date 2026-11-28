@@ -9,5 +9,23 @@ The first use case is a marketplace where the same participants buy and sell ser
 - [Verified NetBatch contract](https://explorer.testnet.arc.io/address/0xFc1e2c79E6018450C0FcDFad5317aAD4495f1d7a?tab=contract)
 - [Deployment transaction](https://explorer.testnet.arc.io/tx/0x2127ea12d8c3aba7f8d39dcf00c89d6650f5e5c6ea059dd2b87241c8426bcea5)
 - [Confirmed settlement](https://explorer.testnet.arc.io/tx/0x78e841f3bb2a6f562675638af921487654dc61d7412b6e158da62405c67d9ccc)
+- [Settlement submitted through the browser UI](https://explorer.testnet.arc.io/tx/0xf9da88457c5fd6d14ca927c45b40285a14b15d2f3ee1e9ec52fa94c32d397f92)
 
 The settlement uses three synthetic invoices for 1.00, 0.80 and 0.70 test USDC. The first wallet sends 0.20 and 0.10 USDC directly to the other two. The transaction closes 2.50 USDC of invoices with 0.30 USDC in transfers. This is a technical demo with test wallets.
+
+## Run the application
+
+```sh
+npm ci
+npm run dev
+```
+
+1. Enter one or more invoice references with the payer's address, the recipient's address and the USDC amount. Use a unique opaque invoice reference per payer. Prepare the batch with an expiry.
+2. Export the JSON file. Each participant imports it, reviews the invoice list and signs with an EVM wallet. The interface verifies and merges signatures from identical batches.
+3. Each net payer approves their exact net amount on Arc Testnet. Once the signatures and allowances are present, submit the batch and open the Arc transaction receipt.
+
+All signing happens in participant wallets. The contract binds signatures to the ordered invoices, their amounts, the expiry, the chain and the deployment address through EIP-712. It supports EOA and ERC-1271 signatures. The browser workflow supports EOA signatures.
+
+The contract accepts up to 24 invoices per batch. It recalculates net positions, verifies every participant and consumes each payer-scoped invoice ID once. USDC moves directly from net payers to net recipients. A transfer failure reverts the entire batch, including previously completed transfers in the same transaction.
+
+The invoice list, wallets and amounts are public in the settlement transaction. Keep names, line items and source invoices in the platform's billing system. The prototype uses JSON exchange for coordination and assumes the platform supplies eligible, previously accepted invoices.
