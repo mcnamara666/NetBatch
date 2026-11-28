@@ -17,7 +17,10 @@ const settle = byId("settle");
 const exportBatch = byId("export");
 const network = ARC_TESTNET;
 const shortAddress = address => `${address.slice(0, 7)}…${address.slice(-5)}`;
-const cash = units => formatUnits(units, 6).replace(/\.0$/, "");
+const cash = units => {
+  const [whole, fraction] = formatUnits(units, 6).split(".");
+  return `${whole}.${fraction.padEnd(2, "0")}`;
+};
 let batch;
 let account;
 let busy = false;
@@ -272,7 +275,7 @@ byId("upload").onchange = event => action(async () => {
     throw new Error("Batch must target this Arc Testnet deployment and have a future expiry.");
   }
   const { invoices: items, positions } = summarize(incoming.invoices);
-  const next = { ...deployment, invoices: items, deadline: incoming.deadline, signatures: {} };
+  const next = { chainId: network.id, contract: deployment.contract, invoices: items, deadline: incoming.deadline, signatures: {} };
   const { domain, types, value } = typedBatch(next);
   const same = batch && batchDigest(batch) === batchDigest(next);
   if (same) Object.assign(next.signatures, batch.signatures);
