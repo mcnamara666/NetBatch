@@ -84,6 +84,7 @@ input { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius:
 .status { min-height: 1.5em; margin: 15px 0 6px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .status.error { color: #9c3327; }
 .receipt { color: var(--green); font-size: 13px; font-weight: 700; }
+.example-receipt { display: block; width: fit-content; margin: 8px 0 0; }
 
 @media (max-width: 960px) { .panels { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 625px) {
