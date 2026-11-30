@@ -29,3 +29,19 @@ All signing happens in participant wallets. The contract binds signatures to the
 The contract accepts up to 24 invoices per batch. It recalculates net positions, verifies every participant and consumes each payer-scoped invoice ID once. USDC moves directly from net payers to net recipients. A transfer failure reverts the entire batch, including previously completed transfers in the same transaction.
 
 The invoice list, wallets and amounts are public in the settlement transaction. Keep names, line items and source invoices in the platform's billing system. The prototype uses JSON exchange for coordination and assumes the platform supplies eligible, previously accepted invoices.
+
+## Development
+
+```sh
+npm test
+npm run build
+npm run demo:wallet
+npm run deploy:testnet
+npm run demo:testnet
+```
+
+Fund the public address printed by `demo:wallet` with [Circle's Testnet Faucet](https://faucet.circle.com/) before running the deployment or demo. The generated test wallet is stored in the ignored `.arc-test-wallet.json`. To use another test wallet, supply `NETBATCH_TESTNET_PRIVATE_KEY` through the process environment. The provided deployment script targets Arc Testnet.
+
+Solidity code is in `contracts/NetBatch.sol`. Tests exercise the normal settlement, signature and expiry checks, replay protection, atomic rollback after a partial transfer, and a balanced cycle with zero transfers. The compiler emits the Standard JSON input used for explorer verification.
+
+Arc uses USDC for gas, with 18 decimals in its native interface and 6 decimals in its ERC-20 interface. NetBatch uses the ERC-20 interface to transfer settlement amounts. [Arc EVM differences](https://docs.arc.io/arc/references/evm-differences.md) · [Arc connection guide](https://docs.arc.io/arc/references/connect-to-arc.md)
