@@ -1,0 +1,7 @@
+.arc-test-wallet.json
+.arc-mainnet-pending.json
+.env
+.env.*
+generated/
+node_modules/
+dist/

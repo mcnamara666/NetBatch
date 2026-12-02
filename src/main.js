@@ -1,7 +1,8 @@
 import { BrowserProvider, Contract, formatUnits, getAddress, verifyTypedData } from "ethers";
 import artifact from "../generated/NetBatch.json";
-import deployment from "./deployment.json";
-import { ARC_TESTNET, ARC_USDC, MAX_INVOICES, TOKEN_ABI, batchDigest, invoiceFromRow, summarize, typedBatch } from "./batch.js";
+import testnetDeployment from "./deployment.json";
+import mainnetDeployment from "./deployment.mainnet.json";
+import { ARC_MAINNET, ARC_TESTNET, ARC_USDC, MAX_INVOICES, TOKEN_ABI, batchDigest, invoiceFromRow, summarize, typedBatch } from "./batch.js";
 import "./style.css";
 
 const byId = id => document.getElementById(id);
@@ -15,7 +16,9 @@ const sign = byId("sign");
 const approve = byId("approve");
 const settle = byId("settle");
 const exportBatch = byId("export");
-const network = ARC_TESTNET;
+const isTestnet = new URL(window.location.href).searchParams.get("net") === "testnet";
+const network = isTestnet ? ARC_TESTNET : ARC_MAINNET;
+const deployment = isTestnet ? testnetDeployment : mainnetDeployment;
 const shortAddress = address => `${address.slice(0, 7)}…${address.slice(-5)}`;
 const cash = units => {
   const [whole, fraction] = formatUnits(units, 6).split(".");
@@ -26,7 +29,13 @@ let account;
 let busy = false;
 let settled = false;
 
-if (deployment.contract) contractLink.href = `${network.explorer}/address/${deployment.contract}`;
+contractLink.textContent = network.name;
+if (deployment.chainId === network.id && deployment.contract) {
+  contractLink.href = `${network.explorer}/address/${deployment.contract}?tab=contract`;
+}
+const networkSwitch = byId("network-switch");
+networkSwitch.href = isTestnet ? "./" : "?net=testnet";
+networkSwitch.textContent = isTestnet ? "Switch to Mainnet" : "Switch to Testnet";
 
 function message(text, isError = false) {
   status.textContent = text;
@@ -110,7 +119,7 @@ function render() {
   const count = summary?.positions.size ?? 0;
   byId("collected").textContent = `${signed}/${count} signed`;
   connect.textContent = account ? shortAddress(account) : "Connect wallet";
-  const ready = Boolean(batch && deployment.contract && account && !busy && !settled);
+  const ready = Boolean(batch && deployment.chainId === network.id && deployment.contract && account && !busy && !settled);
   sign.disabled = !ready || !summary.positions.has(account) || Boolean(batch.signatures[account]);
   approve.disabled = !ready || (summary.positions.get(account) ?? 0n) >= 0n || !batch.signatures[account];
   settle.disabled = !ready || signed !== count;
@@ -178,7 +187,7 @@ async function walletSigner() {
       }] });
     }
   }
-  if (await wallet.request({ method: "eth_chainId" }) !== network.hexId) throw new Error("Select Arc Testnet.");
+  if (await wallet.request({ method: "eth_chainId" }) !== network.hexId) throw new Error(`Select ${network.name}.`);
   account = getAddress(selected);
   return new BrowserProvider(wallet).getSigner(account);
 }
@@ -195,7 +204,7 @@ byId("sample").onclick = sample;
 invoices.addEventListener("input", invalidate);
 deadline.addEventListener("input", invalidate);
 byId("prepare").onclick = () => action(async () => {
-  if (!deployment.contract) throw new Error("Deploy NetBatch on Arc Testnet first.");
+  if (deployment.chainId !== network.id || !deployment.contract) throw new Error(`NetBatch is not deployed on ${network.name} yet.`);
   const expires = Math.floor(new Date(deadline.value).valueOf() / 1000);
   if (!Number.isSafeInteger(expires) || expires <= Math.floor(Date.now() / 1000)) throw new Error("Choose a future expiry.");
   batch = {
@@ -209,7 +218,7 @@ byId("prepare").onclick = () => action(async () => {
 });
 connect.onclick = () => action(async () => {
   await walletSigner();
-  message("Wallet connected to Arc Testnet.");
+  message(`Wallet connected to ${network.name}.`);
 });
 sign.onclick = () => action(async () => {
   const target = activeBatch();
@@ -249,7 +258,7 @@ settle.onclick = () => action(async () => {
   settled = true;
   receipt.href = `${network.explorer}/tx/${confirmed.hash}`;
   receipt.hidden = false;
-  message("Settlement confirmed. The full batch was closed on Arc Testnet.");
+  message(`Settlement confirmed. The full batch was closed on ${network.name}.`);
 });
 
 exportBatch.onclick = () => action(async () => {
@@ -272,7 +281,7 @@ byId("upload").onchange = event => action(async () => {
     getAddress(incoming.contract) !== getAddress(deployment.contract) ||
     !Number.isSafeInteger(incoming.deadline) || incoming.deadline > 8_640_000_000_000 ||
     incoming.deadline <= Math.floor(Date.now() / 1000)) {
-    throw new Error("Batch must target this Arc Testnet deployment and have a future expiry.");
+    throw new Error(`Batch must target this ${network.name} deployment and have a future expiry.`);
   }
   const { invoices: items, positions } = summarize(incoming.invoices);
   const next = { chainId: network.id, contract: deployment.contract, invoices: items, deadline: incoming.deadline, signatures: {} };
