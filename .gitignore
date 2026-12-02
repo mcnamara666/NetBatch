@@ -2,5 +2,7 @@ node_modules/
 dist/
 generated/
 .arc-test-wallet.json
+.arc-mainnet-pending.json
+.vercel/
 .env
 .env.*

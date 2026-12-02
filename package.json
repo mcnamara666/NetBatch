@@ -8,6 +8,7 @@
     "dev": "node scripts/compile.mjs && vite --host 127.0.0.1",
     "test": "node scripts/compile.mjs --test && node --test",
     "demo:wallet": "node scripts/arc.mjs wallet",
+    "deploy:mainnet": "node scripts/compile.mjs && node scripts/deploy-mainnet.mjs",
     "deploy:testnet": "node scripts/arc.mjs deploy",
     "demo:testnet": "node scripts/arc.mjs settle"
   },

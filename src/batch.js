@@ -1,5 +1,13 @@
 import { TypedDataEncoder, ZeroAddress, ZeroHash, getAddress, id, parseUnits } from "ethers";
 
+export const ARC_MAINNET = {
+  id: 5042,
+  hexId: "0x13b2",
+  name: "Arc Mainnet",
+  rpc: "https://rpc.mainnet.arc.io",
+  explorer: "https://explorer.arc.io",
+};
+
 export const ARC_TESTNET = {
   id: 5042002,
   hexId: "0x4cef52",

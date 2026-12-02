@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Деплой NetBatch · Arc Mainnet</title>
+    <style>
+      :root { font-family: "Segoe UI", sans-serif; background: #edf2eb; color: #17241f; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 8vh 16px; }
+      main { width: min(100%, 560px); margin: auto; padding: clamp(20px, 5vw, 36px); border: 1px solid #d5e0d4; border-radius: 18px; background: white; }
+      h1 { margin: 10px 0; font-size: clamp(28px, 7vw, 44px); letter-spacing: -.05em; }
+      p, dd { line-height: 1.5; overflow-wrap: anywhere; }
+      .network { color: #0e4c34; font-size: 13px; font-weight: 700; }
+      dl { padding: 13px 0; border-top: 1px solid #e1e9e0; border-bottom: 1px solid #e1e9e0; }
+      dl > div { display: flex; justify-content: space-between; gap: 18px; padding: 7px 0; }
+      dt { color: #4a5e54; }
+      dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+      button { color: white; background: #174e36; border: 1px solid transparent; border-radius: 8px; padding: 11px 15px; font: inherit; font-weight: 650; cursor: pointer; }
+      button:disabled { opacity: .48; cursor: default; }
+      a { color: #174e36; }
+      .error { color: #9c3327; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="network">Arc Mainnet · 5042</div>
+      <h1>Деплой NetBatch</h1>
+      <p>Подпиши создание контракта своим кошельком. Транзакция передаёт 0 USDC и оплачивает только сетевую комиссию.</p>
+      <dl>
+        <div><dt>Кошелёк</dt><dd id="wallet">—</dd></div>
+        <div><dt>Баланс для газа</dt><dd id="balance">—</dd></div>
+        <div><dt>Максимальная комиссия</dt><dd id="fee">—</dd></div>
+      </dl>
+      <button id="connect" type="button" disabled>Подключить кошелёк</button>
+      <button id="send" type="button" disabled>Подписать деплой</button>
+      <p id="status" role="status" aria-live="polite">Загрузка…</p>
+      <a id="proof" target="_blank" rel="noreferrer" hidden>Открыть в Arc Explorer ↗</a>
+    </main>
+    <script type="module" src="/deploy.js"></script>
+  </body>
+</html>
