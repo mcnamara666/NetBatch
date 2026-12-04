@@ -4,6 +4,13 @@ NetBatch lets a platform settle its members' accepted USDC invoices together on 
 
 The first use case is a marketplace where the same participants buy and sell services. A marketplace can keep its own billing records and export a proposed batch to participating wallets.
 
+## Arc Mainnet deployment
+
+- [Verified NetBatch contract](https://explorer.arc.io/address/0x9aFb21905f694eb4133B96c3e5714C3f5085b165?tab=contract)
+- [Wallet-signed deployment transaction](https://explorer.arc.io/tx/0x5f27dced6b98a7282ec1aca5f35ba0625055975610d43a5b42ebd2508546d010)
+
+The Mainnet contract returned a gross invoice total of 2.50 USDC and a net transfer total of 0.30 USDC for the example in a read-only call.
+
 ## Arc Testnet deployment
 
 - [Verified NetBatch contract](https://explorer.testnet.arc.io/address/0xFc1e2c79E6018450C0FcDFad5317aAD4495f1d7a?tab=contract)

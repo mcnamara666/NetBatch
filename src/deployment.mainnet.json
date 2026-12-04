@@ -1,5 +1,7 @@
 {
   "chainId": 5042,
-  "contract": null,
-  "deploymentTx": null
+  "contract": "0x9aFb21905f694eb4133B96c3e5714C3f5085b165",
+  "deploymentTx": "0x5f27dced6b98a7282ec1aca5f35ba0625055975610d43a5b42ebd2508546d010",
+  "deployer": "0x1a7dB0D3369ef25B8Caa749B105Bd1B1885450C8",
+  "block": 35130598
 }
