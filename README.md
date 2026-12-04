@@ -22,7 +22,9 @@ npm run dev
 
 1. Enter one or more invoice references with the payer's address, the recipient's address and the USDC amount. Use a unique opaque invoice reference per payer. Prepare the batch with an expiry.
 2. Export the JSON file. Each participant imports it, reviews the invoice list and signs with an EVM wallet. The interface verifies and merges signatures from identical batches.
-3. Each net payer approves their exact net amount on Arc Testnet. Once the signatures and allowances are present, submit the batch and open the Arc transaction receipt.
+3. Each net payer approves their exact net amount on the selected Arc network. Once the signatures and allowances are present, submit the batch and open the Arc transaction receipt.
+
+The app opens on Arc Mainnet. Use the network link to switch to Arc Testnet. Each batch contains a chain ID and contract address, and signatures are specific to that deployment.
 
 All signing happens in participant wallets. The contract binds signatures to the ordered invoices, their amounts, the expiry, the chain and the deployment address through EIP-712. It supports EOA and ERC-1271 signatures. The browser workflow supports EOA signatures.
 
@@ -45,3 +47,9 @@ Fund the public address printed by `demo:wallet` with [Circle's Testnet Faucet](
 Solidity code is in `contracts/NetBatch.sol`. Tests exercise the normal settlement, signature and expiry checks, replay protection, atomic rollback after a partial transfer, and a balanced cycle with zero transfers. The compiler emits the Standard JSON input used for explorer verification.
 
 Arc uses USDC for gas, with 18 decimals in its native interface and 6 decimals in its ERC-20 interface. NetBatch uses the ERC-20 interface to transfer settlement amounts. [Arc EVM differences](https://docs.arc.io/arc/references/evm-differences.md) · [Arc connection guide](https://docs.arc.io/arc/references/connect-to-arc.md)
+
+## Deploy from a browser wallet
+
+Run `npm run deploy:mainnet` and open the local address the command prints. The page reads the wallet's Arc Mainnet balance, shows an upper bound for the network fee, and prepares one contract creation transaction. The wallet supplies the signature.
+
+The local server checks the transaction input, chain, deployer and receipt before writing `src/deployment.mainnet.json`. Use the compiler's `generated/standard-input.json` for source verification, then build the public app with `npm run build` for static hosting.
