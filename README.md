@@ -11,7 +11,15 @@ The first use case is a marketplace where the same participants buy and sell ser
 - [Verified NetBatch contract](https://explorer.arc.io/address/0x9aFb21905f694eb4133B96c3e5714C3f5085b165?tab=contract)
 - [Wallet-signed deployment transaction](https://explorer.arc.io/tx/0x5f27dced6b98a7282ec1aca5f35ba0625055975610d43a5b42ebd2508546d010)
 
-The Mainnet contract returned a gross invoice total of 2.50 USDC and a net transfer total of 0.30 USDC for the example in a read-only call.
+### Mainnet smoke test
+
+| Transaction | Confirmed result |
+| --- | --- |
+| [USDC approval](https://explorer.arc.io/tx/0xd61be20cecba3b2d838b5af290441364a9cd7693204a580c3ad992ba326ce226) | The payer approved exactly 0.003 USDC. |
+| [Positive net settlement](https://explorer.arc.io/tx/0x658824768dca4a1825a02662182de2e799201c224983110f44debe74e414d308) | Three invoices totaling 0.025 USDC closed with transfers of 0.002 and 0.001 USDC. |
+| [Balanced settlement](https://explorer.arc.io/tx/0xd1411272b9b131e9bdaaadfe4531158beae7c579dc6fc012f0872bae459582b4) | Three invoices totaling 0.012 USDC closed with zero token transfers. |
+
+These are technical smoke tests with funded test wallets and synthetic invoices. The three transactions used 0.011216225 USDC in network fees. An RPC simulation confirmed that replaying either settled batch returns `InvoiceAlreadySettled`.
 
 ## Arc Testnet deployment
 
