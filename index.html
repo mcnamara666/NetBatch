@@ -3,69 +3,101 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Settle approved invoices in USDC on Arc.">
+    <meta name="description" content="Combine approved invoices and settle the net amount in USDC on Arc.">
+    <meta name="theme-color" content="#d0d0d0">
     <title>NetBatch · USDC settlement</title>
   </head>
   <body>
+    <a class="skip-link" href="#workspace">Skip to settlement</a>
     <header class="top">
-      <a class="brand" href="./"><span class="mark" aria-hidden="true">▰</span> NetBatch</a>
-      <div class="top-actions">
-        <a id="contract" class="network" target="_blank" rel="noreferrer">Arc Mainnet</a>
-        <a id="network-switch" class="network" href="?net=testnet">Switch to Testnet</a>
-        <button id="connect" type="button" class="secondary">Connect wallet</button>
+      <div class="frame top-inner">
+        <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>NetBatch</a>
+        <div class="top-actions">
+          <div class="network-links">
+            <a id="contract" class="network network-current" target="_blank" rel="noreferrer">Arc Mainnet</a>
+            <a id="network-switch" class="network" href="?net=testnet">Switch to Testnet</a>
+          </div>
+          <button id="connect" type="button" class="secondary wallet-button">Connect wallet</button>
+        </div>
       </div>
     </header>
     <main>
-      <div class="title-row">
-        <div>
-          <h1>Settlement batch</h1>
-          <p>Net approved invoices and settle the difference in USDC.</p>
+      <section class="frame hero" aria-labelledby="headline">
+        <div class="hero-copy">
+          <p class="eyebrow">USDC settlement</p>
+          <h1 id="headline">Settle the<br>difference.</h1>
+          <p class="hero-description">Combine approved invoices, collect signatures and settle the net amount in one transaction on Arc.</p>
+          <a class="hero-link" href="#workspace">Open workspace <span aria-hidden="true">↘</span></a>
         </div>
-        <div class="actions">
-          <button type="button" id="sample" class="quiet">Load example</button>
-          <button type="button" id="import" class="secondary">Import batch</button>
-          <input type="file" id="upload" accept=".json,application/json" hidden>
+        <div class="hero-visual">
+          <img class="hero-image" src="/netbatch-clearing-module.webp" width="1200" height="800" fetchpriority="high" alt="">
+          <div class="image-rule" aria-hidden="true"></div>
         </div>
-      </div>
-      <section class="metrics" aria-label="Settlement totals">
-        <div><h2>Invoice total</h2><p id="gross">—</p></div>
-        <div class="highlight"><h2>USDC to settle</h2><p id="net">—</p></div>
-        <div><h2>Transfer volume avoided</h2><p id="saved">—</p></div>
       </section>
-      <div class="panels">
-        <section class="panel">
-          <header class="section-head">
-            <h2>Invoices</h2>
-            <button type="button" id="add" class="quiet">+ Add invoice</button>
-          </header>
-          <div class="table-wrap">
-            <table class="invoice-table">
-              <thead><tr><th>Reference</th><th>Payer</th><th>Recipient</th><th>USDC</th><th></th></tr></thead>
-              <tbody id="invoices"></tbody>
-            </table>
+      <section id="workspace" class="workspace" aria-labelledby="workspace-title">
+        <div class="frame">
+          <div class="title-row">
+            <h2 id="workspace-title">Settlement batch</h2>
+            <div class="actions">
+              <button type="button" id="sample" class="quiet">Load example</button>
+              <button type="button" id="import" class="secondary">Import batch</button>
+              <input type="file" id="upload" accept=".json,application/json" hidden>
+            </div>
           </div>
-          <footer class="panel-foot">
-            <label for="deadline">Signatures expire <input type="datetime-local" id="deadline"></label>
-            <button id="prepare" type="button" class="primary">Prepare batch</button>
+          <div class="metrics" aria-label="Settlement totals">
+            <div class="metric">
+              <h3>Invoice total</h3>
+              <p><span id="gross">—</span> <span class="unit">USDC</span></p>
+            </div>
+            <div class="metric highlight">
+              <h3>USDC to settle</h3>
+              <p><span id="net">—</span> <span class="unit">USDC</span></p>
+            </div>
+            <div class="metric savings">
+              <h3>Transfer volume avoided</h3>
+              <p id="saved">—</p>
+            </div>
+          </div>
+          <div class="notice">
+            <p class="status" id="status" role="status" aria-live="polite"></p>
+            <a id="transaction" class="receipt" target="_blank" rel="noreferrer" hidden>View confirmed transaction ↗</a>
+          </div>
+          <div class="panels">
+            <section class="panel">
+              <header class="section-head">
+                <h3>Invoices</h3>
+                <button type="button" id="add" class="quiet">+ Add invoice</button>
+              </header>
+              <div class="table-wrap">
+                <table class="invoice-table">
+                  <thead><tr><th scope="col">Reference</th><th scope="col">Payer</th><th scope="col">Recipient</th><th scope="col">USDC</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+                  <tbody id="invoices"></tbody>
+                </table>
+              </div>
+              <footer class="panel-foot">
+                <label for="deadline">Signatures expire <input type="datetime-local" id="deadline"></label>
+                <button id="prepare" type="button" class="primary">Prepare batch</button>
+              </footer>
+            </section>
+            <section class="panel position-panel">
+              <header class="section-head">
+                <h3>Net positions</h3>
+                <span id="collected">0 signatures</span>
+              </header>
+              <ul id="positions" class="positions"></ul>
+              <footer class="panel-foot wallet-actions">
+                <button type="button" id="sign" class="secondary" disabled>Sign batch</button>
+                <button type="button" id="approve" class="secondary" disabled>Approve USDC</button>
+                <button type="button" id="settle" class="primary" disabled>Settle on Arc</button>
+                <button type="button" id="export" class="quiet" disabled>Export batch</button>
+              </footer>
+            </section>
+          </div>
+          <footer class="workspace-footer">
+            <a class="receipt" href="https://explorer.testnet.arc.io/tx/0x78e841f3bb2a6f562675638af921487654dc61d7412b6e158da62405c67d9ccc" target="_blank" rel="noreferrer">View the Testnet example settlement ↗</a>
           </footer>
-        </section>
-        <section class="panel">
-          <header class="section-head">
-            <h2>Net positions</h2>
-            <span id="collected">0 signatures</span>
-          </header>
-          <ul id="positions" class="positions"></ul>
-          <footer class="panel-foot wallet-actions">
-            <button type="button" id="sign" class="secondary" disabled>Sign batch</button>
-            <button type="button" id="approve" class="secondary" disabled>Approve USDC</button>
-            <button type="button" id="settle" class="primary" disabled>Settle on Arc</button>
-            <button type="button" id="export" class="quiet" disabled>Export batch</button>
-          </footer>
-        </section>
-      </div>
-      <p class="status" id="status" role="status" aria-live="polite"></p>
-      <a id="transaction" class="receipt" target="_blank" rel="noreferrer" hidden>View confirmed transaction ↗</a>
-      <a class="receipt example-receipt" href="https://explorer.testnet.arc.io/tx/0x78e841f3bb2a6f562675638af921487654dc61d7412b6e158da62405c67d9ccc" target="_blank" rel="noreferrer">View the Testnet example settlement ↗</a>
+        </div>
+      </section>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>

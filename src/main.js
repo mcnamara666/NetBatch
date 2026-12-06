@@ -30,6 +30,7 @@ let busy = false;
 let settled = false;
 
 contractLink.textContent = network.name;
+contractLink.dataset.network = isTestnet ? "testnet" : "mainnet";
 if (deployment.chainId === network.id && deployment.contract) {
   contractLink.href = `${network.explorer}/address/${deployment.contract}?tab=contract`;
 }
@@ -45,11 +46,11 @@ function message(text, isError = false) {
 function addInvoice(values = {}) {
   if (invoices.rows.length >= MAX_INVOICES) return;
   const row = invoices.insertRow();
-  for (const [field, label, placeholder] of [
-    ["reference", "Invoice reference", "INV-001"],
-    ["payer", "Payer wallet", "0x…"],
-    ["recipient", "Recipient wallet", "0x…"],
-    ["amount", "Invoice amount in USDC", "0.00"],
+  for (const [field, label, heading, placeholder] of [
+    ["reference", "Invoice reference", "Reference", "INV-001"],
+    ["payer", "Payer wallet", "Payer", "0x…"],
+    ["recipient", "Recipient wallet", "Recipient", "0x…"],
+    ["amount", "Invoice amount in USDC", "USDC", "0.00"],
   ]) {
     const input = document.createElement("input");
     input.name = field;
@@ -59,7 +60,9 @@ function addInvoice(values = {}) {
     input.spellcheck = false;
     if (field === "amount") input.inputMode = "decimal";
     input.value = values[field] ?? "";
-    row.insertCell().append(input);
+    const cell = row.insertCell();
+    cell.dataset.label = heading;
+    cell.append(input);
   }
   const remove = document.createElement("button");
   remove.type = "button";
@@ -88,8 +91,8 @@ function setDeadline(seconds) {
 function render() {
   let summary;
   try { summary = summarize(batch?.invoices ?? currentInvoices()); } catch { /* Incomplete invoice form. */ }
-  byId("gross").textContent = summary ? `${cash(summary.gross)} USDC` : "—";
-  byId("net").textContent = summary ? `${cash(summary.net)} USDC` : "—";
+  byId("gross").textContent = summary ? cash(summary.gross) : "—";
+  byId("net").textContent = summary ? cash(summary.net) : "—";
   const bps = summary ? (summary.gross - summary.net) * 10_000n / summary.gross : null;
   byId("saved").textContent = bps === null ? "—" : `${Number(bps) / 100}%`;
 
@@ -105,7 +108,9 @@ function render() {
     value.className = position > 0n ? "receives" : "";
     const signature = document.createElement("span");
     signature.className = "signature";
-    signature.textContent = batch?.signatures[address] ? "Signed" : "Pending";
+    const hasSigned = Boolean(batch?.signatures[address]);
+    signature.classList.toggle("signed", hasSigned);
+    signature.textContent = hasSigned ? "Signed" : "Pending";
     item.append(party, value, signature);
     positions.append(item);
   }
