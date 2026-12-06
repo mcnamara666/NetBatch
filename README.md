@@ -2,6 +2,8 @@
 
 NetBatch lets a platform settle its members' accepted USDC invoices together on Arc. Each member sees the original invoices and their net position. Once all members sign, the contract transfers the net amounts between wallets and records the settlement in the same transaction.
 
+[Open NetBatch on Vercel](https://netbatch-arc.vercel.app/)
+
 The first use case is a marketplace where the same participants buy and sell services. A marketplace can keep its own billing records and export a proposed batch to participating wallets.
 
 ## Arc Mainnet deployment
