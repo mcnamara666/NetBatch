@@ -21,6 +21,19 @@ The first use case is a marketplace where the same participants buy and sell ser
 
 These are technical smoke tests with funded test wallets and synthetic invoices. The three transactions used 0.011216225 USDC in network fees. An RPC simulation confirmed that replaying either settled batch returns `InvoiceAlreadySettled`.
 
+### Mainnet test with a 0.30 USDC budget
+
+The same three test wallets started the next run with 0.288783775 USDC after the first run's fees. They settled six more synthetic invoices and reused the proceeds in the second batch. The table shows amounts in USDC.
+
+| Settlement | Invoice total | Transferred | Distribution |
+| --- | ---: | ---: | --- |
+| [Three-party cycle](https://explorer.arc.io/tx/0x04cbd61af2ad80ff110bb73c05019c9b441fb489ec628fcea742012e882b0a34) | 0.300000 | 0.180000 | One payer sent 0.120000 and 0.060000 to the other two wallets. |
+| [Two payers, one recipient](https://explorer.arc.io/tx/0x24321e2bd717384095dfaeab6efabf16d1d0377a720f5b1be6cd8bfa980887dd) | 0.169716 | 0.157716 | Two payers sent 0.098102 and 0.059614. The recipient submitted the batch and paid its gas. |
+
+The two settlements transferred 0.337716 USDC in total. Both settlements and all three approvals succeeded and cost 0.013971675 USDC in network fees. Each payer approved its exact debit, and all allowances returned to zero. [First approval](https://explorer.arc.io/tx/0x8c3c09959aaed4ffc118cd618895b40a7ec80171aa331d8b41f53546c90e2841) · [Second approval](https://explorer.arc.io/tx/0x736c89b76827a2f57eb114d9127b4a937cd986445e1bcf0dbfb33ac84b15a6c3) · [Third approval](https://explorer.arc.io/tx/0x49666840b4a1dd5df637d2fc8b55c3e4a7213013952b01d96e124d842eac642a)
+
+Across both runs, fees accounted for 0.025187900 of the original 0.30 USDC. The receiving wallet held 0.274811225 and the other two wallets held a combined 0.000000875, below one ERC-20 transfer unit in either wallet. Read-only calls confirmed that the contract rejected replayed invoices, an altered amount, an expired batch and missing signatures. [Receiving wallet](https://explorer.arc.io/address/0x930d723bBD2B9dB638408AB3B66E91bAC4e5c9f7) · [Exact source and bytecode match on Sourcify](https://sourcify.dev/server/v2/contract/5042/0x9aFb21905f694eb4133B96c3e5714C3f5085b165)
+
 ## Arc Testnet deployment
 
 - [Verified NetBatch contract](https://explorer.testnet.arc.io/address/0xFc1e2c79E6018450C0FcDFad5317aAD4495f1d7a?tab=contract)
