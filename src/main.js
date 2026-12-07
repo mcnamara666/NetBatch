@@ -1,4 +1,4 @@
-import { BrowserProvider, Contract, JsonRpcProvider, formatUnits, getAddress, verifyTypedData } from "ethers";
+import { BrowserProvider, Contract, JsonRpcProvider, ZeroAddress, ZeroHash, formatUnits, getAddress, isAddress, verifyTypedData } from "ethers";
 import artifact from "../generated/NetBatch.json";
 import testnetDeployment from "./deployment.json";
 import mainnetDeployment from "./deployment.mainnet.json";
@@ -20,6 +20,8 @@ const prepare = byId("prepare");
 const edit = byId("edit");
 const sampleButton = byId("sample");
 const newButton = byId("new");
+const heroExample = byId("hero-example");
+const heroStart = byId("hero-start");
 const isTestnet = new URL(window.location.href).searchParams.get("net") === "testnet";
 const network = isTestnet ? ARC_TESTNET : ARC_MAINNET;
 const deployment = isTestnet ? testnetDeployment : mainnetDeployment;
@@ -48,6 +50,8 @@ let batch;
 let account;
 let busy = false;
 let example = false;
+let beforeExample;
+let invalidInput;
 let execution;
 let checkingReceipt = false;
 let readProvider;
@@ -64,7 +68,7 @@ byId("brand").href = isTestnet ? "?net=testnet" : "./";
 const proof = byId("proof-primary");
 proof.href = `${network.explorer}/tx/${isTestnet
   ? "0x78e841f3bb2a6f562675638af921487654dc61d7412b6e158da62405c67d9ccc"
-  : "0x658824768dca4a1825a02662182de2e799201c224983110f44debe74e414d308"}`;
+  : "0x04cbd61af2ad80ff110bb73c05019c9b441fb489ec628fcea742012e882b0a34"}`;
 byId("proof-label").textContent = `Verified on ${network.name}`;
 const balancedProof = byId("proof-balanced");
 balancedProof.hidden = isTestnet;
@@ -74,6 +78,13 @@ function cash(units) {
   const [whole, fraction] = formatUnits(units, 6).split(".");
   return `${whole}.${fraction.padEnd(2, "0")}`;
 }
+
+const exampleTotals = summarize(exampleRows.map(invoiceFromRow));
+byId("example-gross").textContent = cash(exampleTotals.gross);
+byId("example-net").textContent = cash(exampleTotals.net);
+byId("example-offset").textContent = cash(exampleTotals.gross - exampleTotals.net);
+byId("example-count").textContent = exampleRows.length;
+byId("example-net-bar").style.width = `${Number(exampleTotals.net * 10_000n / exampleTotals.gross) / 100}%`;
 
 function message(text, isError = false) {
   status.textContent = text;
@@ -119,19 +130,69 @@ function enteredRows(rows) {
   return rows.filter(row => invoiceFields.some(([field]) => typeof row?.[field] === "string" && row[field].trim()));
 }
 
+class DraftFieldError extends Error {
+  constructor(rowIndex, field, reason) {
+    super(rowIndex === null ? reason : `Invoice ${rowIndex + 1}. ${reason}`);
+    this.rowIndex = rowIndex;
+    this.field = field;
+    this.detail = reason;
+  }
+}
+
+function clearFieldError() {
+  if (!invalidInput) return;
+  invalidInput.removeAttribute("aria-invalid");
+  const descriptions = (invalidInput.getAttribute("aria-describedby") ?? "").split(/\s+/)
+    .filter(id => id && id !== "draft-field-error");
+  if (descriptions.length) invalidInput.setAttribute("aria-describedby", descriptions.join(" "));
+  else invalidInput.removeAttribute("aria-describedby");
+  byId("draft-field-error")?.remove();
+  invalidInput = undefined;
+}
+
+function showFieldError(error) {
+  clearFieldError();
+  invalidInput = error.field === "deadline" ? deadline : invoices.rows[error.rowIndex]?.querySelector(`[name="${error.field}"]`);
+  if (!invalidInput) return;
+  const note = document.createElement("span");
+  note.id = "draft-field-error";
+  note.className = "field-error";
+  note.textContent = error.detail;
+  invalidInput.after(note);
+  invalidInput.setAttribute("aria-invalid", "true");
+  invalidInput.setAttribute("aria-describedby", [invalidInput.getAttribute("aria-describedby"), note.id].filter(Boolean).join(" "));
+  invalidInput.focus();
+}
+
 function summarizeDraft(rows) {
   const entered = enteredRows(rows);
-  if (!entered.length) throw new Error("Add at least one invoice to prepare a batch.");
-  return summarize(entered.map((row, index) => {
-    const label = `Invoice ${index + 1}`;
-    if (!row.reference.trim()) throw new Error(`${label} needs a reference.`);
-    if (!addressPattern.test(row.payer.trim())) throw new Error(`${label} needs a valid payer wallet address.`);
-    if (!addressPattern.test(row.recipient.trim())) throw new Error(`${label} needs a valid recipient wallet address.`);
-    try {
-      return invoiceFromRow(row);
-    } catch (error) {
-      throw new Error(`${label}. ${error.message}`);
+  if (!entered.length) throw new DraftFieldError(0, "reference", "Enter a reference to start your first invoice.");
+  const references = new Set();
+  return summarize(entered.map(row => {
+    const index = rows.indexOf(row);
+    if (!row.reference.trim()) throw new DraftFieldError(index, "reference", "Enter a reference, such as INV-001.");
+    for (const field of ["payer", "recipient"]) {
+      const address = row[field].trim();
+      if (!addressPattern.test(address) || !isAddress(address) || address === ZeroAddress) {
+        throw new DraftFieldError(index, field, `Enter a valid ${field} wallet address starting with 0x.`);
+      }
     }
+    if (getAddress(row.payer.trim()) === getAddress(row.recipient.trim())) {
+      throw new DraftFieldError(index, "recipient", "Use a different wallet from the payer.");
+    }
+    let invoice;
+    try {
+      invoice = invoiceFromRow({ ...row, amount: row.amount.trim() });
+    } catch {
+      throw new DraftFieldError(index, "amount", "Enter a USDC amount using up to six decimal places.");
+    }
+    if (invoice.id === ZeroHash) throw new DraftFieldError(index, "reference", "Choose a non-zero invoice reference.");
+    const key = `${invoice.payer.trim().toLowerCase()}:${invoice.id}`;
+    if (references.has(key)) throw new DraftFieldError(index, "reference", "This payer already uses that reference in this batch.");
+    references.add(key);
+    if (invoice.amount === "0") throw new DraftFieldError(index, "amount", "Enter an amount above zero.");
+    if (BigInt(invoice.amount) >= (1n << 128n)) throw new DraftFieldError(index, "amount", "This amount exceeds the contract limit.");
+    return invoice;
   }));
 }
 
@@ -145,6 +206,7 @@ function useFreshDeadline() {
 }
 
 function restoreRows(rows) {
+  clearFieldError();
   invoices.replaceChildren();
   for (const row of rows.slice(0, MAX_INVOICES)) addInvoice(row);
   if (!invoices.rows.length) addInvoice();
@@ -193,7 +255,7 @@ function restoreWorkspace() {
   let rows = [];
   let expiry;
   try {
-    const saved = JSON.parse(localStorage.getItem(workspaceKey) ?? "null");
+    const saved = beforeExample ?? JSON.parse(localStorage.getItem(workspaceKey) ?? "null");
     if (Array.isArray(saved?.rows)) rows = saved.rows;
     if (typeof saved?.deadline === "string") expiry = saved.deadline;
     if (saved?.batch) {
@@ -211,9 +273,10 @@ function restoreWorkspace() {
     batch = undefined;
     execution = undefined;
   }
+  beforeExample = undefined;
   restoreRows(rows);
   if (batch) setDeadline(batch.deadline);
-  else if (expiry) deadline.value = expiry;
+  else if (typeof expiry === "string") deadline.value = expiry;
   else useFreshDeadline();
   message("");
   render();
@@ -229,7 +292,7 @@ function showPositions(summary) {
     party.textContent = example ? exampleNames[index] : shortAddress(address);
     if (!example) party.title = address;
     const value = document.createElement("strong");
-    value.textContent = position === 0n ? "Balanced" : `${position < 0n ? "Pays " : "Receives "}${cash(position < 0n ? -position : position)}`;
+    value.textContent = position === 0n ? "No payment due" : `${position < 0n ? "Pays " : "Receives "}${cash(position < 0n ? -position : position)} USDC`;
     value.className = position > 0n ? "receives" : "";
     item.append(party, value);
     if (batch) {
@@ -244,7 +307,7 @@ function showPositions(summary) {
   if (!positions.childElementCount) {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = "No net positions yet.";
+    empty.textContent = "Complete an invoice to see who pays and who receives.";
     positions.append(empty);
   }
 }
@@ -252,6 +315,11 @@ function showPositions(summary) {
 function render() {
   const rows = draftRows();
   byId("workspace").classList.toggle("example-mode", example);
+  byId("workspace-title").textContent = example ? "Example settlement" : "Settlement workspace";
+  byId("workspace-description").textContent = example
+    ? "Explore how three wallets offset their invoices. No wallet connection is needed."
+    : batch ? "Review the agreed invoices and each wallet’s payment below."
+    : "Enter your invoices or import a batch shared with you.";
   let summary;
   try {
     summary = batch ? summarize(batch.invoices) : summarizeDraft(example ? exampleRows : rows);
@@ -273,11 +341,11 @@ function render() {
 
   let phase = "Draft";
   let title = "Prepare a batch";
-  let hint = "Add at least one invoice. NetBatch will calculate who pays and who receives.";
+  let hint = "Enter a reference, two wallet addresses and the invoice amount. You can review the totals before connecting a wallet.";
   if (example) {
     phase = "Example";
     title = "How netting works";
-    hint = "This example closes 2.50 USDC in invoices with 0.30 USDC in transfers. Open your draft to use your own invoices.";
+    hint = `The participants owe each other ${cash(exampleTotals.gross)} USDC in total. After offsetting what each is owed, they only need to move ${cash(exampleTotals.net)} USDC. No wallet is needed to explore the example.`;
   } else if (pending) {
     phase = "Submitted";
     title = "Awaiting confirmation";
@@ -299,7 +367,7 @@ function render() {
   } else if (batch) {
     phase = "Signing";
     title = "Collect signatures";
-    hint = "Export this batch to every participant. Import their signed copies to combine approvals.";
+    hint = "Each participant connects their wallet and signs the same batch. Share the exported file, then import signed copies here to collect their signatures.";
   }
   const chip = byId("batch-state");
   chip.textContent = phase;
@@ -326,8 +394,9 @@ function render() {
   edit.hidden = !batch || pending || confirmed;
   edit.disabled = busy;
   byId("add").disabled = busy || example || Boolean(batch) || invoices.rows.length >= MAX_INVOICES;
-  sampleButton.textContent = example ? "Back to draft" : "Load example";
+  sampleButton.textContent = example ? "Back to workspace" : "View example";
   sampleButton.disabled = busy || pending;
+  if (heroExample) heroExample.disabled = busy || pending;
   byId("import").disabled = busy || pending;
   newButton.hidden = example || (!batch && !enteredRows(rows).length);
   newButton.disabled = busy || pending;
@@ -340,17 +409,20 @@ function render() {
 }
 
 function draftChanged() {
+  clearFieldError();
   message("");
   saveWorkspace();
   render();
 }
 
 function toggleExample() {
+  if (busy || execution?.status === "pending") return;
   if (example) {
     restoreWorkspace();
     return;
   }
   saveWorkspace();
+  beforeExample = { rows: draftRows(), deadline: deadline.value, batch, execution };
   example = true;
   batch = undefined;
   execution = undefined;
@@ -368,14 +440,17 @@ async function action(work) {
   if (busy) return;
   busy = true;
   render();
+  let fieldError;
   try {
     await work();
   } catch (error) {
     message(error.reason ?? error.shortMessage ?? error.message, true);
+    if (error instanceof DraftFieldError) fieldError = error;
   } finally {
     busy = false;
     saveWorkspace();
     render();
+    if (fieldError) showFieldError(fieldError);
   }
 }
 
@@ -444,6 +519,21 @@ byId("add").onclick = () => {
   row?.querySelector("input").focus();
 };
 sampleButton.onclick = toggleExample;
+byId("guide-link").onclick = () => { byId("guide").open = true; };
+if (heroExample) heroExample.onclick = () => {
+  if (busy || execution?.status === "pending") return;
+  if (!example) toggleExample();
+  const heading = byId("workspace-title");
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+};
+if (heroStart) heroStart.onclick = event => {
+  event.preventDefault();
+  if (example) toggleExample();
+  const firstBlank = [...invoices.querySelectorAll("input")].find(input => !input.value.trim());
+  const target = !busy && !batch && !example && firstBlank ? firstBlank : byId("workspace-title");
+  target?.focus();
+};
 newButton.onclick = () => {
   if ((batch || enteredRows(draftRows()).length) && !window.confirm("Start a new draft and clear this saved workspace?")) return;
   batch = undefined;
@@ -465,9 +555,10 @@ deadline.addEventListener("input", draftChanged);
 
 prepare.onclick = () => action(async () => {
   if (example || deployment.chainId !== network.id || !deployment.contract) throw new Error(`NetBatch is not ready on ${network.name}.`);
+  clearFieldError();
   const preview = summarizeDraft(draftRows());
   const expiry = Math.floor(new Date(deadline.value).valueOf() / 1000);
-  if (!Number.isSafeInteger(expiry) || expires({ deadline: expiry })) throw new Error("Choose a future expiry.");
+  if (!Number.isSafeInteger(expiry) || expires({ deadline: expiry })) throw new DraftFieldError(null, "deadline", "Choose a future date and time for signatures to expire.");
   batch = { chainId: network.id, contract: deployment.contract, invoices: preview.invoices, deadline: expiry, signatures: {} };
   restoreRows(enteredRows(draftRows()));
   message("Batch prepared. Export it to collect signatures.");

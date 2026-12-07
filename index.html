@@ -3,113 +3,112 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Net and settle USDC invoices on Arc.">
-    <meta name="theme-color" content="#f5f6f2">
-    <link rel="icon" type="image/png" href="/netbatch-mark.png">
-    <title>NetBatch · Settlement workspace</title>
+    <meta name="description" content="Combine USDC invoices on Arc. See who owes what, collect signatures, and transfer only the difference.">
+    <meta name="theme-color" content="#101210">
+    <link rel="icon" type="image/svg+xml" href="/netbatch-symbol.svg">
+    <link rel="apple-touch-icon" href="/netbatch-mark.png">
+    <title>NetBatch — USDC invoice settlement</title>
   </head>
   <body>
-    <a class="skip-link" href="#workspace">Skip to settlement</a>
-    <header class="site-header">
-      <div class="frame header-inner">
-        <a class="brand" id="brand" href="./">
-          <img src="/netbatch-mark.png" width="36" height="36" alt="">
+    <a class="skip-link" href="#workspace-title">Skip to workspace</a>
+    <header class="site-header frame">
+      <div class="header-inner">
+        <a class="brand" id="brand" href="./" aria-label="NetBatch home">
+          <img src="/netbatch-symbol.svg" width="40" height="40" alt="">
           <span>NetBatch</span>
         </a>
+        <nav class="site-nav" aria-label="Page sections">
+          <a href="#workspace-title">Workspace</a><a href="#guide" id="guide-link">User guide</a>
+        </nav>
         <div class="header-actions">
           <div class="network-links">
-            <a id="contract" class="network network-current" target="_blank" rel="noreferrer">Arc Mainnet</a>
+            <a id="contract" class="network network-current" target="_blank" rel="noreferrer" title="View the settlement contract on Arc Explorer">Arc Mainnet</a>
             <a id="network-switch" class="network network-switch" href="?net=testnet">Switch to Testnet</a>
           </div>
-          <button id="connect" type="button" class="primary wallet-button">Connect wallet</button>
+          <button id="connect" type="button" class="secondary wallet-button">Connect wallet</button>
         </div>
       </div>
     </header>
-
-    <main id="workspace" class="frame workspace">
-      <div class="workspace-heading">
-        <div>
-          <h1>Settlement workspace</h1>
-          <p>Group invoices, collect signatures, and settle the net amount in USDC.</p>
+    <main class="frame">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow intro-label"><span class="routing-icon" aria-hidden="true"></span> USDC invoice netting</p>
+          <h1 id="page-title">Settle the<br><em>difference.</em></h1>
+          <p class="lead">Group invoices from wallets that owe each other USDC. Offset what each wallet owes against what it’s owed, then transfer the balance on Arc.</p>
+          <div class="intro-actions">
+            <a class="primary" id="hero-start" href="#invoice-title">Open workspace <span aria-hidden="true">↘</span></a>
+            <button type="button" id="hero-example" class="text-action">Try an example <span aria-hidden="true">↓</span></button>
+          </div>
         </div>
-        <div class="toolbar">
-          <button id="sample" type="button" class="quiet">Load example</button>
-          <button id="import" type="button" class="secondary">Import batch</button>
-          <button id="new" type="button" class="secondary" hidden>New batch</button>
-          <input id="upload" type="file" accept=".json,application/json" hidden>
-        </div>
-      </div>
-
-      <section class="metrics" aria-label="Settlement totals">
-        <div class="metric">
-          <h2>Invoice total</h2>
-          <p><span id="gross">—</span> <span class="unit">USDC</span></p>
-        </div>
-        <div class="metric metric-net">
-          <h2>USDC to settle</h2>
-          <p><span id="net">—</span> <span class="unit">USDC</span></p>
-        </div>
-        <div class="metric">
-          <h2>Transfer volume avoided</h2>
-          <p id="saved">—</p>
+        <div class="exhibit">
+          <figure class="receipt-sheet" aria-label="Example settlement denominated in USDC">
+            <figcaption><span class="receipt-brand"><img src="/netbatch-symbol.svg" width="19" height="19" alt=""> NetBatch</span><span class="specimen">Example</span></figcaption>
+            <div class="receipt-lines">
+              <div><span>Invoice total <small>(<span id="example-count">3</span>)</small></span><strong id="example-gross">2.50</strong></div>
+              <div><span>Offset by netting</span><strong>−<span id="example-offset">2.20</span></strong></div>
+            </div>
+            <div class="receipt-sum"><span>Amount to transfer</span><div><b id="example-net">0.30</b><span>USDC</span></div></div>
+            <div class="paper-meter" aria-hidden="true"><i id="example-net-bar"></i></div>
+          </figure>
         </div>
       </section>
-
-      <p class="status" id="status" role="status" aria-live="polite"></p>
-
-      <div class="panels">
-        <section class="panel invoice-panel" aria-labelledby="invoice-title">
-          <header class="panel-head">
-            <div class="panel-title">
-              <h2 id="invoice-title">Invoices</h2>
-              <span id="invoice-count" class="count"></span>
-            </div>
-            <button type="button" id="add" class="quiet">+ Add invoice</button>
-          </header>
-          <table class="invoice-table">
-            <thead>
-              <tr>
-                <th scope="col">Reference</th><th scope="col">Payer</th><th scope="col">Recipient</th><th scope="col">USDC</th>
-                <th scope="col"><span class="visually-hidden">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody id="invoices"></tbody>
-          </table>
-          <footer class="panel-foot invoice-foot">
-            <label for="deadline">Signatures expire <input type="datetime-local" id="deadline"></label>
-            <div class="invoice-actions">
-              <button id="edit" type="button" class="secondary" hidden>Edit invoices</button>
-              <button id="prepare" type="button" class="primary">Prepare batch <span aria-hidden="true">→</span></button>
-            </div>
-          </footer>
-        </section>
-
-        <section class="panel position-panel" aria-labelledby="position-title">
-          <header class="panel-head">
-            <h2 id="position-title">Net positions</h2>
-            <span id="batch-state" class="state-chip">Draft</span>
-          </header>
-          <ul id="positions" class="positions"></ul>
-          <div id="next-actions" class="next-actions">
-            <div class="action-summary">
-              <h3 id="workflow-title">Prepare a batch</h3>
-              <span id="collected"></span>
-            </div>
-            <p id="workflow-hint">Add your invoices to see each wallet’s net position.</p>
-            <div class="wallet-actions" id="wallet-actions" hidden>
-              <button type="button" id="export" class="secondary" disabled>Export batch</button>
-              <button type="button" id="sign" class="secondary" disabled>Sign batch</button>
-              <button type="button" id="approve" class="secondary" disabled>Approve USDC</button>
-              <button type="button" id="settle" class="primary" disabled>Settle on Arc <span aria-hidden="true">→</span></button>
-            </div>
-            <a id="transaction" class="receipt" target="_blank" rel="noreferrer" hidden>View confirmed transaction <span aria-hidden="true">↗</span></a>
+      <section id="workspace" class="workspace" aria-labelledby="workspace-title">
+        <div class="workspace-heading">
+          <div><h2 id="workspace-title" tabindex="-1">Settlement workspace</h2><p id="workspace-description">Enter your invoices or import a batch shared with you.</p></div>
+          <div class="toolbar">
+            <button id="sample" type="button" class="quiet">View example</button>
+            <button id="import" type="button" class="secondary">Import batch</button>
+            <button id="new" type="button" class="secondary" hidden>New batch</button>
+            <input id="upload" type="file" accept=".json,application/json" hidden>
           </div>
+        </div>
+        <section class="metrics" aria-label="Settlement totals">
+          <div class="metric"><h3>Invoice total</h3><p><span id="gross">—</span> <span class="unit">USDC</span></p></div>
+          <div class="metric metric-net"><h3>Amount to transfer</h3><p><span id="net">—</span> <span class="unit">USDC</span></p></div>
+          <div class="metric"><h3>Volume offset</h3><p id="saved">—</p></div>
         </section>
-      </div>
-
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <div class="panels">
+          <section class="panel invoice-panel" aria-labelledby="invoice-title">
+            <header class="panel-head"><div class="panel-title"><h3 id="invoice-title" tabindex="-1">Invoices</h3><span id="invoice-count" class="count"></span></div><button type="button" id="add" class="quiet">+ Add invoice</button></header>
+            <table class="invoice-table">
+              <thead><tr><th scope="col">Reference</th><th scope="col">Payer</th><th scope="col">Recipient</th><th scope="col">USDC</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+              <tbody id="invoices"></tbody>
+            </table>
+            <footer class="panel-foot invoice-foot">
+              <label for="deadline">Signatures expire <input type="datetime-local" id="deadline"></label>
+              <div class="invoice-actions">
+                <button id="edit" type="button" class="secondary" hidden>Edit invoices</button>
+                <button id="prepare" type="button" class="primary">Prepare batch <span aria-hidden="true">→</span></button>
+              </div>
+            </footer>
+          </section>
+          <section class="panel position-panel" aria-labelledby="position-title">
+            <header class="panel-head"><h3 id="position-title">Payments by wallet</h3><span id="batch-state" class="state-chip">Draft</span></header>
+            <ul id="positions" class="positions"></ul>
+            <div id="next-actions" class="next-actions">
+              <div class="action-summary"><h4 id="workflow-title">Prepare a batch</h4><span id="collected"></span></div>
+              <p id="workflow-hint">Add an invoice to see what each wallet owes or receives.</p>
+              <div class="wallet-actions" id="wallet-actions" hidden>
+                <button type="button" id="export" class="secondary" disabled>Export batch</button>
+                <button type="button" id="sign" class="secondary" disabled>Sign batch</button>
+                <button type="button" id="approve" class="secondary" disabled>Approve USDC</button>
+                <button type="button" id="settle" class="primary" disabled>Settle on Arc <span aria-hidden="true">→</span></button>
+              </div>
+              <a id="transaction" class="receipt" target="_blank" rel="noreferrer" hidden>View confirmed transaction <span aria-hidden="true">↗</span></a>
+            </div>
+          </section>
+        </div>
+      </section>
+      <details class="guide" id="guide"><summary>User guide <span aria-hidden="true"></span></summary>
+        <ol>
+          <li><h3>Add invoices</h3><p>Enter a unique reference, the two wallet addresses and the amount for each invoice. Check the totals before preparing the batch.</p></li>
+          <li><h3>Collect signatures</h3><p>Export the batch and send it to the participants. Each person imports it, signs with their wallet and returns a copy for you to import.</p></li>
+          <li><h3>Settle together</h3><p>Each net payer approves the USDC they owe. Once everyone has signed, any wallet can submit the batch and open the Arc receipt.</p></li>
+        </ol>
+      </details>
       <footer class="workspace-footer">
-        <p id="proof-label">Verified on Arc Mainnet</p>
-        <div class="proof-links">
+        <p id="proof-label">Verified on Arc Mainnet</p><div class="proof-links">
           <a id="proof-primary" class="receipt" target="_blank" rel="noreferrer">USDC settlement <span aria-hidden="true">↗</span></a>
           <a id="proof-balanced" class="receipt" target="_blank" rel="noreferrer">Zero-transfer settlement <span aria-hidden="true">↗</span></a>
         </div>
