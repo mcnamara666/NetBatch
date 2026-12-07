@@ -34,6 +34,10 @@ The two settlements transferred 0.337716 USDC in total. Both settlements and all
 
 Across both runs, fees accounted for 0.025187900 of the original 0.30 USDC. The receiving wallet held 0.274811225 and the other two wallets held a combined 0.000000875, below one ERC-20 transfer unit in either wallet. Read-only calls confirmed that the contract rejected replayed invoices, an altered amount, an expired batch and missing signatures. [Receiving wallet](https://explorer.arc.io/address/0x930d723bBD2B9dB638408AB3B66E91bAC4e5c9f7) · [Exact source and bytecode match on Sourcify](https://sourcify.dev/server/v2/contract/5042/0x9aFb21905f694eb4133B96c3e5714C3f5085b165)
 
+### Final budget reconciliation
+
+The final run used the remaining 0.2748121 USDC for 36 mainnet transactions, including 27 settlements. It tested batches of up to 24 invoices. Across all runs, 44 transactions used the full 0.30 USDC in gas. All three native balances and their USDC allowances to NetBatch closed at zero. [All test receipts and balances](docs/mainnet-transaction-tests.md) · [Final transaction](https://explorer.arc.io/tx/0x6c23bf7276be731dc49b1edef364ce2801006a1fa05d294fec35e69793e92fca)
+
 ## Arc Testnet deployment
 
 - [Verified NetBatch contract](https://explorer.testnet.arc.io/address/0xFc1e2c79E6018450C0FcDFad5317aAD4495f1d7a?tab=contract)
