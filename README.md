@@ -41,7 +41,7 @@ npm run dev
 2. Export the JSON file. Each participant imports it, reviews the invoice list and signs with an EVM wallet. The interface verifies and merges signatures from identical batches.
 3. Each net payer approves their exact net amount on the selected Arc network. Once the signatures and allowances are present, submit the batch and open the Arc transaction receipt.
 
-The app opens on Arc Mainnet. Use the network link to switch to Arc Testnet. Each batch contains a chain ID and contract address, and signatures are specific to that deployment.
+The app opens on Arc Mainnet. Use the network link to switch to Arc Testnet. Each network has its own draft in browser storage, including collected signatures and any submitted receipt. Load the example to preview the calculation and return to your saved draft from the same button. Prepared invoices stay locked until you choose to edit them and collect new signatures.
 
 All signing happens in participant wallets. The contract binds signatures to the ordered invoices, their amounts, the expiry, the chain and the deployment address through EIP-712. It supports EOA and ERC-1271 signatures. The browser workflow supports EOA signatures.
 
